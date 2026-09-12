@@ -1,0 +1,14 @@
+# Personal setup - specific to your screen
+config.json
+config.json.tmp
+reference/
+templates/
+captures/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/

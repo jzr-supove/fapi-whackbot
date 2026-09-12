@@ -1,0 +1,8 @@
+numpy>=1.24
+opencv-python>=4.8
+Pillow>=9.5
+mss>=9.0                                  # fast screen capture (falls back to Pillow)
+
+# Only needed off Windows; on Windows clicks and hotkeys use ctypes.
+pyautogui>=0.9.54 ; sys_platform != "win32"
+pynput>=1.7.6 ; sys_platform != "win32"
