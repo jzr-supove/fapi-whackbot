@@ -1,0 +1,31 @@
+name: Bug report
+description: The bot misdetects, misclicks, or crashes
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, what the bot did instead, and the command you ran.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `python run.py doctor`
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: verify
+    attributes:
+      label: Screenshot
+      description: >-
+        For detection problems, attach `captures/verify.png` from `python run.py verify`.
+        It shows your setup and what the detector saw.
+  - type: input
+    id: display
+    attributes:
+      label: Display
+      description: Resolution, Windows scaling, and number of monitors.
+      placeholder: 2560x1440, 125%, two monitors

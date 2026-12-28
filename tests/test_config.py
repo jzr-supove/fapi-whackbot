@@ -4,6 +4,9 @@ import json
 import tempfile
 from pathlib import Path
 
+import pytest
+
+from fapiwhack import winapi
 from fapiwhack.capture import Region, ScreenCapture
 from fapiwhack.config import Config, Point, load, migrate_legacy
 
@@ -133,15 +136,25 @@ def test_stored_nulls_do_not_override_newer_defaults():
     assert cfg.detection.ready_ink_min == 0.05, "real stored values still win"
 
 
+def _desktop_corner() -> tuple[int, int]:
+    """Top-left of the virtual desktop; monitors can sit at negative coordinates."""
+    vx, vy, vw, vh = winapi.virtual_screen()
+    if vw <= 0 or vh <= 0:
+        pytest.skip("needs a Windows desktop")
+    return vx, vy
+
+
 def test_grab_returns_the_requested_size_even_off_screen():
     """Off-desktop parts are padded, not cropped, so offsets stay valid."""
+    vx, vy = _desktop_corner()
     with ScreenCapture() as capture:
-        frame = capture.grab(Region(-200, -150, 400, 300))
+        frame = capture.grab(Region(vx - 200, vy - 150, 400, 300))
     assert frame.shape == (300, 400, 3)
     assert frame[:150, :200].max() == 0
 
 
 def test_is_offscreen_flags_a_bad_setup():
+    vx, vy = _desktop_corner()
     with ScreenCapture() as capture:
-        assert capture.is_offscreen(Region(-50, -50, 100, 100))
-        assert not capture.is_offscreen(Region(10, 10, 100, 100))
+        assert capture.is_offscreen(Region(vx - 50, vy - 50, 100, 100))
+        assert not capture.is_offscreen(Region(vx + 10, vy + 10, 100, 100))

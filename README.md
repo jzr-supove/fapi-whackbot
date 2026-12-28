@@ -1,5 +1,8 @@
 # FAPI-WHACK
 
+[![tests](https://github.com/jzr-supove/fapi-whackbot/actions/workflows/tests.yml/badge.svg)](https://github.com/jzr-supove/fapi-whackbot/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A bot for the **Whack-A-Potato** minigame in
 [Farmer Against Potatoes Idle][steam]. It whacks the good potatoes, skips the bad
 ones, and waits out the cooldown between rounds on its own.
@@ -27,6 +30,8 @@ second-plus a full-screen template search takes on a large monitor. Run
 - The game running windowed
 
 ```bash
+git clone https://github.com/jzr-supove/fapi-whackbot
+cd fapi-whackbot
 pip install -r requirements.txt
 python run.py doctor
 ```
@@ -213,7 +218,8 @@ python -m pytest tests
 ```
 
 The tests run against synthetic boards and against crops of real gameplay
-screenshots in `tests/fixtures/`.
+screenshots in `tests/fixtures/`. See [CONTRIBUTING.md](CONTRIBUTING.md) before
+opening a pull request.
 
 ## Credits
 
