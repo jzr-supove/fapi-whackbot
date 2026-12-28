@@ -183,6 +183,25 @@ def focus_window(hwnd: int) -> bool:
     return False
 
 
+def client_rect(hwnd: int) -> tuple[int, int, int, int] | None:
+    """Screen position and size (x, y, w, h) of a window's client area.
+
+    None for a minimised or zero-sized window, whose rectangle means nothing.
+    """
+    if not IS_WINDOWS or not hwnd or _user32.IsIconic(hwnd):
+        return None
+    rect = wintypes.RECT()
+    if not _user32.GetClientRect(hwnd, ctypes.byref(rect)):
+        return None
+    corner = wintypes.POINT(0, 0)
+    if not _user32.ClientToScreen(hwnd, ctypes.byref(corner)):
+        return None
+    w, h = rect.right - rect.left, rect.bottom - rect.top
+    if w <= 0 or h <= 0:
+        return None
+    return (corner.x, corner.y, w, h)
+
+
 def window_at(x: int, y: int) -> int:
     """Top-level window occupying a screen point, respecting Z-order."""
     if not IS_WINDOWS:

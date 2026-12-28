@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -22,7 +24,16 @@ NOT_CONFIGURED = "No configuration yet - run 'python run.py setup' first."
 
 
 def load_config() -> config.Config:
-    return config.load_or_import(CONFIG_FILE, LEGACY_CONFIG)
+    """The saved setup, moved to wherever the game window is now."""
+    from fapiwhack.capture import game_window_area
+
+    cfg = config.load_or_import(CONFIG_FILE, LEGACY_CONFIG)
+    area = game_window_area(cfg.window_title) if cfg.is_configured() else None
+    if area is not None:
+        problem = cfg.follow_window(area)
+        if problem:
+            print(f"Note: {problem}.")
+    return cfg
 
 
 def countdown(seconds: float) -> None:
@@ -84,7 +95,11 @@ def cmd_play(args) -> int:
     if args.fps is not None:
         cfg.timing.scan_fps = args.fps
 
-    stats = Bot(cfg, dry_run=args.dry_run, force=args.force).run()
+    bot = Bot(cfg, dry_run=args.dry_run, force=args.force)
+    if os.environ.get("FAPIWHACK_STOP_ON_EOF"):
+        # The window launcher asks for a clean stop by closing our stdin.
+        threading.Thread(target=lambda: (sys.stdin.read(), bot.stop()), daemon=True).start()
+    stats = bot.run()
     print()
     print(stats.report())
     return 0
@@ -158,6 +173,21 @@ def cmd_clicktest(args) -> int:
     return 0
 
 
+def cmd_gui(args) -> int:
+    try:
+        from fapiwhack.ui import launcher
+
+        launcher.main()
+    except Exception as exc:
+        # Under pythonw there is no console to show the error in.
+        if sys.platform == "win32":
+            import ctypes
+
+            ctypes.windll.user32.MessageBoxW(None, f"{type(exc).__name__}: {exc}", APP_NAME, 0x10)
+        raise
+    return 0
+
+
 def cmd_doctor(args) -> int:
     """Report on the install and config, and benchmark the detector."""
     print(f"{APP_NAME} {__version__}")
@@ -183,7 +213,7 @@ def cmd_doctor(args) -> int:
         return 1
 
     from fapiwhack import winapi
-    from fapiwhack.capture import ScreenCapture
+    from fapiwhack.capture import ScreenCapture, game_window_area
     from fapiwhack.detect import MAX_SENSIBLE_COVERAGE, GridDetector, ink_coverage
     from fapiwhack.templates import TemplatePack
 
@@ -205,6 +235,15 @@ def cmd_doctor(args) -> int:
     print(f"  game window   {cfg.window_title!r} {'found' if found else 'NOT FOUND'}")
     if not found and cfg.detection.verify_window:
         print("           Start the game, or set 'window_title' in config.json to match it.")
+    area = game_window_area(cfg.window_title)
+    if cfg.window is None:
+        print("           Setup didn't record the window, so moving it breaks the setup."
+              "\n           Re-run setup with the game open to fix that.")
+    elif area is not None:
+        print(f"  window area   {area.w}x{area.h} at ({area.x}, {area.y}); set up at "
+              f"{cfg.window.w}x{cfg.window.h}"
+              + ("" if (area.w, area.h) == (cfg.window.w, cfg.window.h)
+                 else "  <- size changed, re-run setup"))
 
     with ScreenCapture() as capture:
         print(f"  capture       {capture.backend}")
@@ -326,6 +365,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true", help="play even if the preflight check fails")
 
     sub.add_parser("doctor", help="check the install and benchmark the detector")
+    sub.add_parser("gui", help="open the launcher window")
     sub.add_parser("clicktest", help="send real clicks and report whether they landed")
     return parser
 
@@ -346,6 +386,7 @@ def main(argv: list[str] | None = None) -> int:
         "play": cmd_play,
         "doctor": cmd_doctor,
         "clicktest": cmd_clicktest,
+        "gui": cmd_gui,
     }
     if args.command is None:
         return menu()

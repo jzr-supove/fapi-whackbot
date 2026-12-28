@@ -142,6 +142,9 @@ class Click:
 class Config:
     version: int = CONFIG_VERSION
     window_title: str = "Farmer Against Potatoes"
+    # The game window's client area when the coordinates below were placed.
+    # When the window moves, every coordinate moves with it.
+    window: Region | None = None
     grid: Grid = field(default_factory=Grid)
     regions: dict[str, Region] = field(default_factory=dict)
     start_button: Point = field(default_factory=Point)
@@ -160,6 +163,35 @@ class Config:
         """The rectangle grabbed once per frame during play."""
         return self.grid.bounds()
 
+    def translate(self, dx: int, dy: int) -> None:
+        """Move every screen coordinate by (dx, dy)."""
+        self.grid.origin = Point(self.grid.origin.x + dx, self.grid.origin.y + dy)
+        self.start_button = Point(self.start_button.x + dx, self.start_button.y + dy)
+        self.regions = {
+            name: Region(r.x + dx, r.y + dy, r.w, r.h) for name, r in self.regions.items()
+        }
+        if self.window is not None:
+            w = self.window
+            self.window = Region(w.x + dx, w.y + dy, w.w, w.h)
+
+    def follow_window(self, area: Region) -> str | None:
+        """Move the coordinates to where the game window is now.
+
+        Returns why they can't follow (the window changed size, so the game
+        has likely rescaled), or None. Without a recorded window, nothing moves.
+        """
+        if self.window is None:
+            return None
+        old = self.window
+        if (area.w, area.h) != (old.w, old.h):
+            return (f"the game window is {area.w}x{area.h} but was set up at "
+                    f"{old.w}x{old.h} - restore its size or re-run setup")
+        dx, dy = area.x - old.x, area.y - old.y
+        if dx or dy:
+            self.translate(dx, dy)
+            log.info("Game window moved by (%+d, %+d) - following it", dx, dy)
+        return None
+
     def is_configured(self) -> bool:
         return bool(self.grid.origin.x or self.grid.origin.y) and bool(
             self.start_button.x or self.start_button.y
@@ -168,6 +200,7 @@ class Config:
     def to_dict(self) -> dict:
         d = asdict(self)
         d["regions"] = {k: v.to_dict() for k, v in self.regions.items()}
+        d["window"] = self.window.to_dict() if self.window is not None else None
         return d
 
     @classmethod
@@ -200,6 +233,7 @@ class Config:
         return cls(
             version=int(d.get("version", CONFIG_VERSION)),
             window_title=str(d.get("window_title", cls.window_title)),
+            window=Region.from_dict(d["window"]) if isinstance(d.get("window"), dict) else None,
             grid=grid,
             regions={
                 k: Region.from_dict(v)

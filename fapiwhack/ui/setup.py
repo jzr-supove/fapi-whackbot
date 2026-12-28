@@ -11,7 +11,7 @@ from tkinter import messagebox
 
 import numpy as np
 
-from ..capture import Region, ScreenCapture
+from ..capture import Region, ScreenCapture, game_window_area
 from ..config import Config, Point, load
 from ..detect import GridDetector, save_playfield_reference
 from ..paths import CONFIG_FILE
@@ -38,10 +38,25 @@ class SetupTool:
 
         self.overlay = OverlayWindow("FAPI-WHACK setup", delay=delay,
                                      window_title=self.cfg.window_title)
+        self._sync_window()
         self._seed_defaults()
         self._build_panel()
         self._bind()
         self.redraw()
+
+    def _sync_window(self) -> None:
+        """Tie the markers to where the game window is in the screenshot.
+
+        If it moved since the last screenshot, the markers move with it. If it
+        can't be found, the saved setup won't follow the window later.
+        """
+        area = game_window_area(self.cfg.window_title)
+        if area is None:
+            self.cfg.window = None
+            log.warning("No window titled %r - the setup will work, but won't follow the "
+                        "game window if it moves", self.cfg.window_title)
+        elif self.cfg.window is None or self.cfg.follow_window(area) is not None:
+            self.cfg.window = area  # first setup, or resized: markers are placed fresh
 
     def _seed_defaults(self) -> None:
         """Place unconfigured elements somewhere visible."""
@@ -223,6 +238,7 @@ class SetupTool:
         self.panel.window.withdraw()  # keep the panel out of the screenshot
         self.panel.window.update()
         self.overlay.refreeze()
+        self._sync_window()
         self.panel.window.deiconify()
         self.redraw()
         self.panel.set_status("screen re-frozen")

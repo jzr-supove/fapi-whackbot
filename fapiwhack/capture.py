@@ -87,6 +87,12 @@ class Region:
         return f"Region(x={self.x}, y={self.y}, w={self.w}, h={self.h})"
 
 
+def game_window_area(title_contains: str) -> Region | None:
+    """The game window's client area on screen, or None if it isn't found."""
+    rect = winapi.client_rect(winapi.find_window(title_contains))
+    return Region(*rect) if rect else None
+
+
 def focus_game(title_contains: str) -> bool:
     """Raise the game window before a screenshot, if it can be found."""
     if not title_contains:

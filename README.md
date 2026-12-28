@@ -22,12 +22,28 @@ Scanning only the grid keeps each frame to a few milliseconds instead of the
 second-plus a full-screen template search takes on a large monitor. Run
 `python run.py doctor` to see the numbers on your machine.
 
-## Requirements
+## Install
 
-- Windows (clicks and hotkeys use the Win32 API; other platforms have untested
-  fallbacks via pyautogui/pynput)
-- Python 3.10+
-- The game running windowed
+You need Windows, the game running windowed, and Python 3.10 or newer. Clicks
+and hotkeys use the Win32 API; other platforms have untested fallbacks via
+pyautogui/pynput.
+
+### Without the command line
+
+1. Install Python from [python.org](https://www.python.org/downloads/). In the
+   installer, tick **Add python.exe to PATH**.
+2. On this page, click **Code > Download ZIP** and extract the ZIP anywhere.
+3. Double-click `start.bat` in the extracted folder. The first start installs
+   what the bot needs into a `.venv` folder, which takes a minute or two; after
+   that it opens straight away. If Windows warns about running a downloaded
+   file, choose **More info > Run anyway**.
+
+The FAPI-WHACK window has a button for every step below, and shows what the bot
+is doing.
+
+![The FAPI-WHACK window](docs/launcher.png)
+
+### From the command line
 
 ```bash
 git clone https://github.com/jzr-supove/fapi-whackbot
@@ -38,17 +54,21 @@ python run.py doctor
 
 ## Quick start
 
-Open the Whack-A-Potato screen in the game, then:
+Open the Whack-A-Potato screen in the game, then use the buttons in order, or
+the matching commands:
 
 ```bash
-python run.py setup           # place the grid, START button and banner region
-python run.py tune            # check what the detector sees; adjust and save
-python run.py play --dry-run  # detect without clicking, to confirm it works
-python run.py play            # play
+python run.py setup           # 1. place the grid, START button and banner region
+python run.py tune            # 2. check what the detector sees; adjust and save
+python run.py play --dry-run  # 3. detect without clicking, to confirm it works
+python run.py play            # 4. play
 ```
 
-`python run.py` with no arguments opens a menu. **ESC** stops the bot at any
-time, **F8** pauses.
+**ESC** stops the bot at any time, **F8** pauses. `python run.py gui` opens the
+window; `python run.py` with no arguments opens a text menu instead.
+
+The setup is tied to the game window: move the window wherever you like and the
+bot follows it. After resizing the window, run setup again.
 
 ## Commands
 
@@ -62,6 +82,7 @@ time, **F8** pauses.
 | `verify` | Saves `captures/verify.png`: your setup and the detector's verdict drawn over a screenshot. |
 | `doctor` | Checks the install and config, and benchmarks capture and detection. |
 | `clicktest` | Sends three real clicks at START and reports whether Windows accepted them. |
+| `gui` | Opens the FAPI-WHACK window, with a button for each command. `start.bat` opens it too. |
 
 ## Setup
 
@@ -138,6 +159,14 @@ cooldown. A round also ends after 15 s without a potato.
 
 If any check fails it holds fire, says why, and resumes when things are back.
 
+**Following the window.** `setup` records where the game window's client area
+was when you placed the markers. Every few hundred milliseconds the bot looks
+the window up again and shifts the grid, START button and banner by however far
+it moved. A window that changed size is a different matter: the game redraws
+the playfield at a new scale, so the bot holds fire and asks you to restore the
+size or rerun `setup`. A config saved before this feature records the window
+the first time `play` passes its screen check; rerun `setup` once to keep it.
+
 ## Configuration
 
 `config.json` is written by `setup` and `tune`; you rarely need to edit it.
@@ -145,6 +174,8 @@ If any check fails it holds fire, says why, and resumes when things are back.
 ```jsonc
 {
   "window_title": "Farmer Against Potatoes",   // used to find the game window
+  "window": { "x": 1450, "y": 31, "w": 1438, "h": 805 },  // its client area at setup;
+                                                           // the coordinates move with it
   "grid": {
     "rows": 3, "cols": 5,
     "origin": { "x": 1560, "y": 242 },  // centre of the top-left toilet
@@ -201,8 +232,12 @@ in `tune`: it should be several percent on "Potatoes are ready..." and under 1%
 on the countdown. If not, move the blue box onto the banner.
 
 **It stands down with "not on the Whack-A-Potato screen".** Open the minigame. If
-you are on it, rerun `python run.py reference` (for example after a game update
-or a window resize).
+you are on it, rerun `python run.py reference` (for example after a game update).
+If `doctor` says setup didn't record the window, the window has probably moved
+since setup: rerun `setup`.
+
+**It holds fire with "the game window is ... but was set up at ...".** You
+resized the game window. Restore its old size or rerun `setup`.
 
 **It stands down with "the game is covered".** Bring the game window to the front,
 or set `window_title` to match your game window's title.

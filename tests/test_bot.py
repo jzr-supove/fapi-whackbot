@@ -95,6 +95,7 @@ def make_bot(frames, ui=None, **timing) -> Bot:
     bot.capture = ScriptedScreen(frames)
     bot.ui = ui if ui is not None else ScriptedUi()
     bot.mouse = RecordingMouse()
+    bot.locate_window = lambda: None  # never look for the real game window
     return bot
 
 

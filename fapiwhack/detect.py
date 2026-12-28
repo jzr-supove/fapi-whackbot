@@ -158,13 +158,23 @@ class GridDetector:
         self._reference: np.ndarray | None = None
         self._reference_missing = False
         self._warned_reference = False
+        self._layout()
 
-        self.area = cfg.play_area
+    def _layout(self) -> None:
+        """Cut the play area into cell slices; redone when the grid moves."""
+        self.area = self.cfg.play_area
         self.slices = []
-        for index, row, col, region in cfg.grid.cells():
+        for index, row, col, region in self.cfg.grid.cells():
             x0, y0 = region.x - self.area.x, region.y - self.area.y
             sl = (slice(y0, y0 + region.h), slice(x0, x0 + region.w))
             self.slices.append((index, row, col, region, sl))
+
+    def _follow_grid(self) -> None:
+        area = self.cfg.play_area
+        if (area.x, area.y, area.w, area.h) != (
+            self.area.x, self.area.y, self.area.w, self.area.h
+        ):
+            self._layout()
 
     # -- screen identity ---------------------------------------------------- #
 
@@ -193,6 +203,7 @@ class GridDetector:
 
     def bowl_score(self, frame: np.ndarray) -> float:
         """Fraction of cells holding a dark bowl - the fallback without a reference."""
+        self._follow_grid()
         value = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)[:, :, 2]
         dark = value < BOWL_VALUE_MAX
         qualifying = sum(1 for *_, sl in self.slices if dark[sl].mean() > BOWL_CELL_FRACTION)
@@ -224,6 +235,7 @@ class GridDetector:
 
     def scan(self, frame: np.ndarray) -> ScanResult:
         """Classify every cell in one playfield frame (BGR, sized to play_area)."""
+        self._follow_grid()
         det = self.cfg.detection
         good_mask = bad_mask = None
         if det.strategy in ("color", "hybrid"):

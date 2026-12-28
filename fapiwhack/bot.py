@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import time
 
-from .capture import ScreenCapture
+from .capture import ScreenCapture, game_window_area
 from .config import Config
 from .detect import BAD, GridDetector, UiDetector
 from .input import Hotkeys, Mouse, interruptible_sleep
@@ -30,6 +30,7 @@ class Bot:
             hold_ms=cfg.click.hold_ms,
         )
         self.keys = Hotkeys(("esc", "f8"))
+        self.locate_window = lambda: game_window_area(cfg.window_title)
         self.stats = SessionStats()
         self.paused = False
         self._stop = False
@@ -59,9 +60,20 @@ class Bot:
             return "playfield match"
         return "cells holding a bowl"
 
+    def follow_window(self) -> str | None:
+        """Move the coordinates with the game window. Returns why they can't follow."""
+        area = self.locate_window()
+        if area is None:
+            return None  # not found or minimised: game_visible() reports that
+        return self.cfg.follow_window(area)
+
     def preflight(self, force: bool = False) -> bool:
         """Refuse to start on the wrong screen or with a box that reads the board."""
         grid = self.cfg.grid
+        problem = self.follow_window()
+        if problem is not None:
+            log.error("Can't line up with the game: %s.", problem)
+            return force
         frame = self.capture.grab(self.cfg.play_area)
 
         if not self.detector.on_playfield(frame):
@@ -69,6 +81,15 @@ class Bot:
                       "Open the minigame first.",
                       self._playfield_label(), self.detector.playfield_score(frame) * 100)
             return force
+
+        if self.cfg.window is None:
+            # A config from before window following: the screen check just
+            # passed, so the coordinates fit the window where it is now.
+            area = self.locate_window()
+            if area is not None:
+                self.cfg.window = area
+                log.info("Following the game window from here on; run setup once to keep "
+                         "that across sessions")
 
         scan = self.detector.scan(frame)
         firing = len(scan.hits) + sum(1 for c in scan.cells if c.label == BAD)
@@ -91,6 +112,9 @@ class Bot:
 
     def blocked_reason(self) -> str | None:
         """Why the bot must not act right now, or None if it may."""
+        problem = self.follow_window()
+        if problem is not None:
+            return problem
         if not self.ui.game_visible():
             return "the game is covered by another window"
         frame = self.capture.grab(self.cfg.play_area)
@@ -200,6 +224,7 @@ class Bot:
                     interruptible_sleep(0.3, self.should_stop)
                     last_click = time.monotonic()  # being blocked is not being idle
                     continue
+                area = cfg.play_area  # the game window may have moved
                 if blocked_by:
                     blocked_by = None
                     over_streak = 0
