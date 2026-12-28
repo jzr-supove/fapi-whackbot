@@ -7,6 +7,12 @@ A bot for the **Whack-A-Potato** minigame in
 [Farmer Against Potatoes Idle][steam]. It whacks the good potatoes, skips the bad
 ones, and waits out the cooldown between rounds on its own.
 
+![FAPI-WHACK playing a round](docs/gameplay.gif)
+
+*The first 15 seconds of a real round. White rings mark the bot's clicks; screen
+capture leaves out the cursor. That round ended at 532 whacks in 62 seconds,
+with a 500 combo.*
+
 It combines the visual setup of [whack-a-potato-bot][wap] with the image-based
 detection idea of [Farmers-Against-Potatoes-Clicker][fapc]:
 
