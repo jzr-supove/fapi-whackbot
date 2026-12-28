@@ -10,8 +10,14 @@ ones, and waits out the cooldown between rounds on its own.
 ![FAPI-WHACK playing a round](docs/gameplay.gif)
 
 *The first 15 seconds of a real round. White rings mark the bot's clicks; screen
-capture leaves out the cursor. That round ended at 532 whacks in 62 seconds,
-with a 500 combo.*
+capture leaves out the cursor.*
+
+<details>
+<summary>Watch the whole round (1:07): 532 whacks in 62 seconds, 500 combo</summary>
+
+https://github.com/user-attachments/assets/395487a9-1358-40f3-a6b8-d6d907baef5e
+
+</details>
 
 It combines the visual setup of [whack-a-potato-bot][wap] with the image-based
 detection idea of [Farmers-Against-Potatoes-Clicker][fapc]:
