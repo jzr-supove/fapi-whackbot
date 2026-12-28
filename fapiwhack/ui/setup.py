@@ -11,6 +11,7 @@ from tkinter import messagebox
 
 import numpy as np
 
+from ..align import follow_game_window
 from ..capture import Region, ScreenCapture, game_window_area
 from ..config import Config, Point, load
 from ..detect import GridDetector, save_playfield_reference
@@ -47,16 +48,20 @@ class SetupTool:
     def _sync_window(self) -> None:
         """Tie the markers to where the game window is in the screenshot.
 
-        If it moved since the last screenshot, the markers move with it. If it
-        can't be found, the saved setup won't follow the window later.
+        If it moved or was resized since the setup was saved, the markers
+        follow it. If it can't be found, the saved setup won't follow it later.
         """
         area = game_window_area(self.cfg.window_title)
         if area is None:
             self.cfg.window = None
             log.warning("No window titled %r - the setup will work, but won't follow the "
                         "game window if it moves", self.cfg.window_title)
-        elif self.cfg.window is None or self.cfg.follow_window(area) is not None:
-            self.cfg.window = area  # first setup, or resized: markers are placed fresh
+        elif self.cfg.window is None:
+            self.cfg.window = area  # first setup: the markers are placed against this
+        elif follow_game_window(self.cfg, area, self._frozen) is not None:
+            self.cfg.window = area
+            log.warning("Couldn't find the toilets at the new window size - place the "
+                        "markers by hand")
 
     def _seed_defaults(self) -> None:
         """Place unconfigured elements somewhere visible."""
@@ -321,17 +326,20 @@ class SetupTool:
         self._update_readout()
         self.panel.lift()
 
-    def _frozen_play_area(self) -> np.ndarray:
-        area = self.cfg.play_area
+    def _frozen(self, region: Region) -> np.ndarray:
+        """A region of the frozen screenshot, padded black where it runs off it."""
         ox, oy = self.overlay.offset
         shot = self.overlay._shot
-        x0, y0 = max(0, area.x - ox), max(0, area.y - oy)
-        frame = shot[y0: y0 + area.h, x0: x0 + area.w]
-        if frame.shape[:2] != (area.h, area.w):
-            padded = np.zeros((area.h, area.w, 3), shot.dtype)
-            padded[: frame.shape[0], : frame.shape[1]] = frame
-            frame = padded
-        return frame
+        out = np.zeros((region.h, region.w, 3), shot.dtype)
+        x0, y0 = region.x - ox, region.y - oy
+        left, top = max(0, x0), max(0, y0)
+        right, bottom = min(shot.shape[1], x0 + region.w), min(shot.shape[0], y0 + region.h)
+        if right > left and bottom > top:
+            out[top - y0: bottom - y0, left - x0: right - x0] = shot[top:bottom, left:right]
+        return out
+
+    def _frozen_play_area(self) -> np.ndarray:
+        return self._frozen(self.cfg.play_area)
 
     def _false_positives(self) -> tuple[int, int]:
         """(cells reading as a potato, total cells) on the frozen screenshot."""

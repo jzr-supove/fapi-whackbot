@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageTk
 
+from ..align import follow_game_window
 from ..capture import ScreenCapture, game_window_area
 from ..config import Config, load
 from ..detect import (BAD, GOOD, MAX_SENSIBLE_COVERAGE, GridDetector, UiDetector,
@@ -233,9 +234,8 @@ class Tuner:
         now = time.monotonic()
         if now >= getattr(self, "_next_follow", 0.0):
             self._next_follow = now + 0.5
-            area = game_window_area(self.cfg.window_title)
-            if area is not None:
-                self.cfg.follow_window(area)
+            follow_game_window(self.cfg, game_window_area(self.cfg.window_title),
+                               self.capture.grab)
         try:
             self.render()
         except Exception as exc:  # keep the window alive if a frame goes wrong

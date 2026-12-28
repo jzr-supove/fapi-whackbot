@@ -133,7 +133,7 @@ class Launcher:
                     "The game should be windowed and fully visible.")
         else:
             hint = ("Check the setup with 2. Tune and 3. Test run, then press 4. Play.\n"
-                    "Re-run 1. Set up after resizing the game window; moving it is fine.")
+                    "The bot follows the game window if you move or resize it.")
         self.hint.configure(text=hint)
 
     def write(self, text: str, tag: str | None = None) -> None:

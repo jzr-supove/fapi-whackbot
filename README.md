@@ -67,8 +67,8 @@ python run.py play            # 4. play
 **ESC** stops the bot at any time, **F8** pauses. `python run.py gui` opens the
 window; `python run.py` with no arguments opens a text menu instead.
 
-The setup is tied to the game window: move the window wherever you like and the
-bot follows it. After resizing the window, run setup again.
+The setup is tied to the game window: move or resize the window and the bot
+follows it.
 
 ## Commands
 
@@ -162,10 +162,13 @@ If any check fails it holds fire, says why, and resumes when things are back.
 **Following the window.** `setup` records where the game window's client area
 was when you placed the markers. Every few hundred milliseconds the bot looks
 the window up again and shifts the grid, START button and banner by however far
-it moved. A window that changed size is a different matter: the game redraws
-the playfield at a new scale, so the bot holds fire and asks you to restore the
-size or rerun `setup`. A config saved before this feature records the window
-the first time `play` passes its screen check; rerun `setup` once to keep it.
+it moved. When the window changes size, the game redraws the board at a new
+scale, so the bot holds fire until it can see all 15 empty bowls, measures the
+new grid from them, and rescales the search boxes, START button and banner
+around it. Moving the game to a monitor with different display scaling counts
+as a resize. The saved setup isn't changed; the fit is redone when needed. A
+config saved before this feature records the window the first time `play`
+passes its screen check; rerun `setup` once to keep it.
 
 ## Configuration
 
@@ -236,8 +239,10 @@ you are on it, rerun `python run.py reference` (for example after a game update)
 If `doctor` says setup didn't record the window, the window has probably moved
 since setup: rerun `setup`.
 
-**It holds fire with "the game window is ... but was set up at ...".** You
-resized the game window. Restore its old size or rerun `setup`.
+**It holds fire with "the game window is ... but was set up at ...".** The
+window changed size and the bot is waiting to see the empty board to line up
+again. Open the Whack-A-Potato screen; it lines up between rounds, once no
+potatoes are showing. If the message stays, rerun `setup`.
 
 **It stands down with "the game is covered".** Bring the game window to the front,
 or set `window_title` to match your game window's title.

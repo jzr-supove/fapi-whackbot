@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import time
 
+from .align import follow_game_window
 from .capture import ScreenCapture, game_window_area
 from .config import Config
 from .detect import BAD, GridDetector, UiDetector
@@ -61,11 +62,11 @@ class Bot:
         return "cells holding a bowl"
 
     def follow_window(self) -> str | None:
-        """Move the coordinates with the game window. Returns why they can't follow."""
-        area = self.locate_window()
-        if area is None:
-            return None  # not found or minimised: game_visible() reports that
-        return self.cfg.follow_window(area)
+        """Line the setup up with the game window. Returns why it can't yet.
+
+        A window that isn't found or is minimised is left to game_visible().
+        """
+        return follow_game_window(self.cfg, self.locate_window(), self.capture.grab)
 
     def preflight(self, force: bool = False) -> bool:
         """Refuse to start on the wrong screen or with a box that reads the board."""

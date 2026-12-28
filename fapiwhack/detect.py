@@ -117,6 +117,71 @@ def save_playfield_reference(frame: np.ndarray, path: Path | None = None) -> Pat
     return path
 
 
+def find_grid(frame: np.ndarray, rows: int, cols: int
+              ) -> tuple[tuple[float, float], tuple[float, float]] | None:
+    """Find the toilet grid by its empty bowls, at whatever size the game draws it.
+
+    Returns the centre of the top-left bowl and the spacing, in frame pixels,
+    or None unless all rows x cols bowls are visible in a regular lattice.
+    A bowl with a potato in it no longer looks like a solid dark oval, so this
+    only succeeds on an empty board.
+    """
+    value = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)[:, :, 2]
+    dark = (value < BOWL_VALUE_MAX).astype(np.uint8)
+    count, _, stats, centroids = cv2.connectedComponentsWithStats(dark, connectivity=8)
+    bowls, sizes = [], []
+    for i in range(1, count):
+        _, _, w, h, area = stats[i]
+        # A filled oval: solid (an ellipse fills ~78% of its box) and not a sliver.
+        if area >= 80 and 0.5 <= w / h <= 2.0 and area / (w * h) >= 0.55:
+            bowls.append(centroids[i])
+            sizes.append((w, h))
+    if len(bowls) < rows * cols:
+        return None
+    pts = np.array(bowls, dtype=float)
+
+    for i in sorted(range(len(pts)), key=lambda k: (pts[k][1], pts[k][0])):
+        x, y = pts[i]
+        w, h = sizes[i]
+        right = [p[0] - x for p in pts if p[0] - x > w * 0.8 and abs(p[1] - y) < h * 0.3]
+        below = [p[1] - y for p in pts if p[1] - y > h * 0.8 and abs(p[0] - x) < w * 0.3]
+        if (cols > 1 and not right) or (rows > 1 and not below):
+            continue
+        px = min(right) if right else float(w)
+        py = min(below) if below else float(h)
+        tolerance = 0.25 * min(px, py)
+
+        cells = []
+        for r in range(rows):
+            for c in range(cols):
+                dist = np.hypot(pts[:, 0] - (x + c * px), pts[:, 1] - (y + r * py))
+                k = int(dist.argmin())
+                if dist[k] > tolerance:
+                    break
+                cells.append((r, c, pts[k]))
+            else:
+                continue
+            break
+        if len(cells) != rows * cols:
+            continue
+
+        # Least-squares lattice through every bowl, not just the first two.
+        rs = np.array([r for r, _, _ in cells], float)
+        cs = np.array([c for _, c, _ in cells], float)
+        xs = np.array([p[0] for _, _, p in cells])
+        ys = np.array([p[1] for _, _, p in cells])
+        if cols > 1:
+            px, ox = np.polyfit(cs, xs, 1)
+        else:
+            ox = xs.mean()
+        if rows > 1:
+            py, oy = np.polyfit(rs, ys, 1)
+        else:
+            oy = ys.mean()
+        return (float(ox), float(oy)), (float(px), float(py))
+    return None
+
+
 # --------------------------------------------------------------------------- #
 # Results
 # --------------------------------------------------------------------------- #
@@ -158,6 +223,7 @@ class GridDetector:
         self._reference: np.ndarray | None = None
         self._reference_missing = False
         self._warned_reference = False
+        self._scaled_reference: tuple[tuple[int, int], np.ndarray] | None = None
         self._layout()
 
     def _layout(self) -> None:
@@ -191,7 +257,7 @@ class GridDetector:
 
     def playfield_match(self, frame: np.ndarray) -> float | None:
         """Similarity of the frame to the recorded playfield, or None without one."""
-        ref = self.reference()
+        ref = self._reference_for(frame)
         if ref is None:
             return None
         if ref.shape[0] > frame.shape[0] or ref.shape[1] > frame.shape[1]:
@@ -200,6 +266,26 @@ class GridDetector:
             self._reference, self._reference_missing = None, True
             return None
         return float(cv2.matchTemplate(frame, ref, cv2.TM_CCOEFF_NORMED).max())
+
+    def _reference_for(self, frame: np.ndarray) -> np.ndarray | None:
+        """The reference, rescaled if it was recorded with the game at another size."""
+        ref = self.reference()
+        if ref is None:
+            return None
+        h, w = frame.shape[:2]
+        want_h = h - 2 * int(h * REFERENCE_INSET)
+        want_w = w - 2 * int(w * REFERENCE_INSET)
+        sy, sx = want_h / ref.shape[0], want_w / ref.shape[1]
+        same_size = abs(sx - 1) <= 0.03 and abs(sy - 1) <= 0.03
+        # Only a plausible, even rescale; anything else is a reference from
+        # another setup, which falls back to the bowl check.
+        if same_size or not (0.5 <= sx <= 2 and 0.5 <= sy <= 2 and abs(sx / sy - 1) <= 0.05):
+            return ref
+        if self._scaled_reference is None or self._scaled_reference[0] != (want_w, want_h):
+            interpolation = cv2.INTER_AREA if sx < 1 else cv2.INTER_LINEAR
+            self._scaled_reference = ((want_w, want_h),
+                                      cv2.resize(ref, (want_w, want_h), interpolation=interpolation))
+        return self._scaled_reference[1]
 
     def bowl_score(self, frame: np.ndarray) -> float:
         """Fraction of cells holding a dark bowl - the fallback without a reference."""

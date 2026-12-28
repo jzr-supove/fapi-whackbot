@@ -25,12 +25,13 @@ NOT_CONFIGURED = "No configuration yet - run 'python run.py setup' first."
 
 def load_config() -> config.Config:
     """The saved setup, moved to wherever the game window is now."""
-    from fapiwhack.capture import game_window_area
+    from fapiwhack.align import follow_game_window
+    from fapiwhack.capture import ScreenCapture, game_window_area
 
     cfg = config.load_or_import(CONFIG_FILE, LEGACY_CONFIG)
-    area = game_window_area(cfg.window_title) if cfg.is_configured() else None
-    if area is not None:
-        problem = cfg.follow_window(area)
+    if cfg.is_configured():
+        with ScreenCapture() as capture:
+            problem = follow_game_window(cfg, game_window_area(cfg.window_title), capture.grab)
         if problem:
             print(f"Note: {problem}.")
     return cfg
@@ -240,10 +241,10 @@ def cmd_doctor(args) -> int:
         print("           Setup didn't record the window, so moving it breaks the setup."
               "\n           Re-run setup with the game open to fix that.")
     elif area is not None:
-        print(f"  window area   {area.w}x{area.h} at ({area.x}, {area.y}); set up at "
-              f"{cfg.window.w}x{cfg.window.h}"
-              + ("" if (area.w, area.h) == (cfg.window.w, cfg.window.h)
-                 else "  <- size changed, re-run setup"))
+        lined_up = (area.w, area.h) == (cfg.window.w, cfg.window.h)
+        print(f"  window area   {area.w}x{area.h} at ({area.x}, {area.y})"
+              + ("" if lined_up else "  <- resized; open the empty Whack-A-Potato board "
+                                     "so the bot can line up again"))
 
     with ScreenCapture() as capture:
         print(f"  capture       {capture.backend}")

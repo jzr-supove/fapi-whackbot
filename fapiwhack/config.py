@@ -192,6 +192,30 @@ class Config:
             log.info("Game window moved by (%+d, %+d) - following it", dx, dy)
         return None
 
+    def fit_grid(self, area: Region, origin: tuple[float, float],
+                 pitch: tuple[float, float]) -> None:
+        """Rescale the setup around the grid as the game draws it at a new size.
+
+        ``origin`` and ``pitch`` are where the first bowl now is on screen and
+        the new spacing; everything else keeps its place relative to the grid.
+        """
+        grid = self.grid
+        sx, sy = pitch[0] / max(1, grid.pitch.x), pitch[1] / max(1, grid.pitch.y)
+        ox, oy = grid.origin.x, grid.origin.y
+
+        def place(x: float, y: float) -> tuple[int, int]:
+            return round(origin[0] + (x - ox) * sx), round(origin[1] + (y - oy) * sy)
+
+        self.start_button = Point(*place(self.start_button.x, self.start_button.y))
+        self.regions = {
+            name: Region(*place(r.x, r.y), round(r.w * sx), round(r.h * sy))
+            for name, r in self.regions.items()
+        }
+        grid.cell = Point(round(grid.cell.x * sx), round(grid.cell.y * sy))
+        grid.origin = Point(round(origin[0]), round(origin[1]))
+        grid.pitch = Point(round(pitch[0]), round(pitch[1]))
+        self.window = Region(area.x, area.y, area.w, area.h)
+
     def is_configured(self) -> bool:
         return bool(self.grid.origin.x or self.grid.origin.y) and bool(
             self.start_button.x or self.start_button.y
